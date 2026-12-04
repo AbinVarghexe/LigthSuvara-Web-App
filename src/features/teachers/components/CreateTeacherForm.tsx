@@ -53,6 +53,7 @@ const getDynamicSchema = (mandatory: Record<string, boolean>) => {
     classes: mandatory.classes ? z.array(z.string()).min(1, "Class is required").max(1, "Only one class can be selected") : z.array(z.string()).optional(),
     academicYear: mandatory.academicYear ? z.string().min(1, "Academic Year is required") : z.string().optional().or(z.literal("")),
     dob: mandatory.dob ? z.string().min(1, "Date of Birth is required") : z.string().optional().or(z.literal("")),
+    gender: mandatory.gender ? z.string().min(1, "Gender is required") : z.string().optional().or(z.literal("")),
     qualification: mandatory.qualification ? z.string().min(1, "Qualification is required") : z.string().optional().or(z.literal("")),
     profilePicture: z.string().optional(),
   });
@@ -92,6 +93,7 @@ export function CreateTeacherForm({
     return saved ? JSON.parse(saved) : {
       name: true,
       dob: true,
+      gender: false,
       parishId: true,
       phone: true,
       email: false,
@@ -156,6 +158,7 @@ export function CreateTeacherForm({
         : [],
       academicYear: initialData?.academicYear || getCurrentAcademicYear(),
       dob: toIsoDate(initialData?.dob),
+      gender: initialData?.gender || "",
       qualification: initialData?.qualification || "",
       profilePicture: initialData?.profilePicture || "",
     },
@@ -625,6 +628,47 @@ export function CreateTeacherForm({
             )}
           />
         </div>
+
+        <FormField
+          control={form.control}
+          name="gender"
+          render={({ field }) => (
+            <FormItem>
+              <div className="flex items-center justify-between mb-1">
+                <FormLabel className="flex items-center gap-1 font-semibold text-sm">
+                  Gender {mandatoryFields.gender && <span className="text-red-500 font-bold">*</span>}
+                </FormLabel>
+                <button
+                  type="button"
+                  onClick={() => toggleMandatory("gender")}
+                  className={cn(
+                    "text-[10px] px-2 py-0.5 rounded-full font-semibold border transition-all cursor-pointer",
+                    mandatoryFields.gender
+                      ? "bg-red-50 text-red-600 border-red-200 hover:bg-red-100 dark:bg-red-950/20 dark:text-red-400 dark:border-red-900/50"
+                      : "bg-muted text-muted-foreground border-transparent hover:bg-muted/80"
+                  )}
+                >
+                  {mandatoryFields.gender ? "Mandatory" : "Optional"}
+                </button>
+              </div>
+              <Select
+                onValueChange={field.onChange}
+                value={field.value || ""}
+              >
+                <FormControl>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select gender" />
+                  </SelectTrigger>
+                </FormControl>
+                <SelectContent>
+                  <SelectItem value="Male">Male</SelectItem>
+                  <SelectItem value="Female">Female</SelectItem>
+                </SelectContent>
+              </Select>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
 
         <FormField
           control={form.control}

@@ -4,6 +4,7 @@ import {
     getDoc,
     addDoc,
     updateDoc,
+    setDoc,
     deleteDoc,
     doc,
     query,
@@ -169,6 +170,35 @@ export const publishEvent = async (eventId: string) => {
 
 export const unpublishEvent = async (eventId: string) => {
     return await updateEvent(eventId, { isPublic: false });
+};
+
+export const getEventArchiveDays = async (): Promise<number> => {
+    try {
+        const docRef = doc(db, 'settings', 'events_archive');
+        const docSnap = await getDoc(docRef);
+        if (docSnap.exists()) {
+            const days = docSnap.data()?.archiveAfterDays;
+            if (typeof days === 'number' && days >= 1) {
+                return days;
+            }
+        }
+        return 30; // Default: 1 month (30 days)
+    } catch (error) {
+        console.error('Error fetching event archive duration:', error);
+        return 30;
+    }
+};
+
+export const setEventArchiveDays = async (days: number): Promise<void> => {
+    const docRef = doc(db, 'settings', 'events_archive');
+    await setDoc(
+        docRef,
+        {
+            archiveAfterDays: days,
+            updatedAt: serverTimestamp(),
+        },
+        { merge: true }
+    );
 };
 
 export const deleteEventsByUserId = async (userId: string) => {

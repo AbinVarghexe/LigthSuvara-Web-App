@@ -81,6 +81,7 @@ export const AssignmentService = {
       teacherId,
       teacherName: teacher.name,
       teacherPhone: teacher.phone || "",
+      teacherGender: teacher.gender || "",
       sourceSchoolId: teacher.parishId || teacher.schoolId || "",
       sourceSchoolName: teacher.parishName || teacher.schoolName || "",
       targetSchoolId: targetSchoolId,

@@ -19,6 +19,7 @@ export interface Teacher {
   };
   createdAt: string;
   dob: string; // ISO date string
+  gender?: string;
   profilePicture?: string;
   qualification: string;
   deleted?: boolean;
@@ -51,6 +52,7 @@ export const createTeacherSchema = z.object({
   classes: z.array(z.string()).min(1, "Class is required").max(1, "Only one class can be selected"),
   academicYear: z.string().min(1, "Academic Year is required"),
   dob: z.string().min(1, "Date of Birth is required"),
+  gender: z.string().optional().or(z.literal("")),
   qualification: z.string().min(1, "Qualification is required"),
   profilePicture: z.string().optional(),
 });

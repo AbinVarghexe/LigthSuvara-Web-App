@@ -26,6 +26,7 @@ interface ParsedTeacherRow {
   index: number;
   name: string;
   dob: string;
+  gender: string;
   phone: string;
   email: string;
   academicYear: string;
@@ -51,6 +52,7 @@ export function ExcelTeacherUpload({
   const [mandatoryFields, setMandatoryFields] = useState<Record<string, boolean>>({
     name: true,
     dob: true,
+    gender: false,
     parishId: true,
     phone: true,
     email: false,
@@ -110,6 +112,7 @@ export function ExcelTeacherUpload({
       {
         "Name": "John Doe",
         "Date of Birth": "1990-05-15",
+        "Gender": "Male",
         "Phone": "9876543210",
         "Email": "john.doe@example.com",
         "Qualification": "B.Ed, MA",
@@ -164,6 +167,7 @@ export function ExcelTeacherUpload({
       const mappedRows: ParsedTeacherRow[] = rawRows.map((row, idx) => {
         let name = "";
         let dob = "";
+        let gender = "";
         let phone = "";
         let email = "";
         let academicYear = "";
@@ -180,6 +184,17 @@ export function ExcelTeacherUpload({
             name = val;
           } else if (cleanKey === "dob" || cleanKey === "dateofbirth" || cleanKey === "birthdate") {
             dob = val;
+          } else if (cleanKey === "gender" || cleanKey === "sex" || cleanKey === "title") {
+            const lower = val.toLowerCase();
+            if (lower === "m" || lower === "male" || lower === "sir") {
+              gender = "Male";
+            } else if (lower === "f" || lower === "female" || lower === "teacher") {
+              gender = "Female";
+            } else if (lower === "sister" || lower === "sr" || lower === "revsr" || lower === "nun") {
+              gender = "Sister";
+            } else {
+              gender = val;
+            }
           } else if (cleanKey === "phone" || cleanKey === "phonenumber" || cleanKey === "mobile" || cleanKey === "contact") {
             phone = val;
           } else if (cleanKey === "email" || cleanKey === "emailaddress") {
@@ -213,6 +228,9 @@ export function ExcelTeacherUpload({
         }
         if (mandatoryFields.dob && !dob) {
           errors.push("Missing required field: Date of Birth");
+        }
+        if (mandatoryFields.gender && !gender) {
+          errors.push("Missing required field: Gender");
         }
         if (mandatoryFields.phone && !phone) {
           errors.push("Missing required field: Phone");
@@ -252,6 +270,7 @@ export function ExcelTeacherUpload({
           index: idx + 2, // Excel rows start at 1, header is row 1
           name,
           dob,
+          gender,
           phone,
           email,
           academicYear,
@@ -312,6 +331,7 @@ export function ExcelTeacherUpload({
             classes: normalizeClass(row.classVal),
             academicYear: row.academicYear,
             dob: finalDob,
+            gender: row.gender,
             qualification: row.qualification,
           },
           row.schoolId || "",
@@ -420,6 +440,7 @@ export function ExcelTeacherUpload({
                       <th className="px-4 py-2">Status</th>
                       <th className="px-4 py-2">Name</th>
                       <th className="px-4 py-2">DOB</th>
+                      <th className="px-4 py-2">Gender</th>
                       <th className="px-4 py-2">Sunday School Code</th>
                       <th className="px-4 py-2">Classes</th>
                       <th className="px-4 py-2">Phone</th>
@@ -456,6 +477,7 @@ export function ExcelTeacherUpload({
                         </td>
                         <td className="px-4 py-2 max-w-[150px] truncate">{row.name || "-"}</td>
                         <td className="px-4 py-2 truncate">{row.dob || "-"}</td>
+                        <td className="px-4 py-2 truncate">{row.gender || "-"}</td>
                         <td className="px-4 py-2">
                           {row.schoolName ? (
                             <div>

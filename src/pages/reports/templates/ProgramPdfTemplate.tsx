@@ -13,7 +13,7 @@ export const formatTimestamp = (ts: any) => {
             month: 'short', 
             day: 'numeric', 
             hour: '2-digit', 
-            minute: '2-digit' 
+            minute: '2-digit'
         });
     } catch {
         return '';
@@ -435,7 +435,11 @@ export const ProgramPdfTemplate = ({
         const regForane = schoolInfo?.forane || 'Unknown Forane';
         const regParish = reg.schoolName || 'Unknown Parish';
         const count = reg.isCountOnly ? (reg.studentCount || 1) : 1;
-        const t = reg.submittedAt?.toMillis ? reg.submittedAt.toMillis() : (reg.submittedAt ? new Date(reg.submittedAt).getTime() : 0);
+        const t = reg.submittedAt
+            ? typeof (reg.submittedAt as any).toMillis === 'function'
+                ? (reg.submittedAt as any).toMillis()
+                : new Date(reg.submittedAt as any).getTime()
+            : 0;
         const dStr = reg.submittedAt ? formatTimestamp(reg.submittedAt) : '';
 
         if (!parishMap.has(regParish)) {

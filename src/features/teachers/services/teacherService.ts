@@ -38,6 +38,7 @@ export const TeacherService = {
       phone: data.phone,
       email: data.email,
       dob: data.dob,
+      gender: data.gender || "",
       academicYear: data.academicYear,
       classes: data.classes,
       qualification: data.qualification,

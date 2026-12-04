@@ -298,6 +298,8 @@ export function Observers() {
 
   // School filters for main Assignments view
   const [schoolSearchQuery, setSchoolSearchQuery] = useState("");
+  const [vicarSearchQuery, setVicarSearchQuery] = useState("");
+  const [vicarFilterForane, setVicarFilterForane] = useState<string>("All");
 
   // Filtered Schools for Assignments tab
   const schoolsWithStatus = schools.map((s) => {
@@ -651,8 +653,9 @@ export function Observers() {
       </div>
 
       <Tabs defaultValue="assignments" className="w-full">
-        <TabsList className="grid w-full grid-cols-3 mb-4">
+        <TabsList className="grid w-full grid-cols-4 mb-4">
           <TabsTrigger value="assignments">Assignments</TabsTrigger>
+          <TabsTrigger value="vicar-letters">Vicar Letters</TabsTrigger>
           <TabsTrigger value="all-observers">Observer Directory</TabsTrigger>
           <TabsTrigger value="reports">Reports</TabsTrigger>
         </TabsList>
@@ -780,8 +783,18 @@ export function Observers() {
                                         toast.info(
                                           "Generating Duty Order PDF...",
                                         );
+                                        const teacher = allTeachers.find(
+                                          (t) => t.id === school.assignment.teacherId,
+                                        );
+                                        const enrichedAssignment = {
+                                          ...school.assignment,
+                                          teacherGender:
+                                            school.assignment.teacherGender ||
+                                            teacher?.gender ||
+                                            "",
+                                        };
                                         IndividualObserverPdfService.generateDutyOrderPdf(
-                                          school.assignment,
+                                          enrichedAssignment,
                                           expirationDate
                                             ? expirationDate.toISOString()
                                             : null,
@@ -895,6 +908,193 @@ export function Observers() {
                 </div>
               )}
             </div>
+          </div>
+        </TabsContent>
+
+        {/* ─── TAB 2: VICAR LETTERS ─── */}
+        <TabsContent value="vicar-letters">
+          <div className="space-y-4">
+            <div className="flex flex-col md:flex-row gap-4 justify-between items-start md:items-center bg-card text-card-foreground p-4 rounded-lg shadow-sm border">
+              <div>
+                <h2 className="text-base font-bold">Parish Vicar Letters</h2>
+                <p className="text-xs text-muted-foreground">
+                  Download the official Vicar letter for each parish showing both incoming and outgoing observers ({selectedAcademicYear}).
+                </p>
+              </div>
+              <div className="flex flex-col sm:flex-row gap-2 w-full md:w-auto">
+                <Input
+                  placeholder="Search parish / school..."
+                  value={vicarSearchQuery}
+                  onChange={(e) => setVicarSearchQuery(e.target.value)}
+                  className="w-full sm:w-64"
+                />
+                <Select
+                  value={vicarFilterForane}
+                  onValueChange={setVicarFilterForane}
+                >
+                  <SelectTrigger className="w-full sm:w-[180px]">
+                    <SelectValue placeholder="All Foranes" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="All">All Foranes</SelectItem>
+                    {uniqueForanes.map((f) => (
+                      <SelectItem key={f} value={f}>
+                        {f}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+
+            {(() => {
+              const yearAssignments = assignments.filter(
+                (a) =>
+                  normalizeYear(a.academicYear) ===
+                  normalizeYear(selectedAcademicYear),
+              );
+
+              const parishVicarList = schools
+                .map((s) => {
+                  const schoolIds: string[] = s.ids || [s.id];
+                  const schoolName = s.schoolname || s.name;
+                  const rawIncoming =
+                    yearAssignments.find((a) =>
+                      schoolIds.includes(a.targetSchoolId),
+                    ) || null;
+                  const incomingTeacherObj = rawIncoming
+                    ? allTeachers.find((t) => t.id === rawIncoming.teacherId)
+                    : null;
+                  const incomingAssignment = rawIncoming
+                    ? {
+                        ...rawIncoming,
+                        teacherGender:
+                          rawIncoming.teacherGender ||
+                          incomingTeacherObj?.gender ||
+                          "",
+                      }
+                    : null;
+                  const outgoingAssignments = yearAssignments.filter(
+                    (a) =>
+                      schoolIds.includes(a.sourceSchoolId) ||
+                      (a.sourceSchoolName && a.sourceSchoolName === schoolName),
+                  );
+                  return {
+                    ...s,
+                    schoolName,
+                    incomingAssignment,
+                    outgoingAssignments,
+                  };
+                })
+                .filter((s) => {
+                  const matchesSearch = s.schoolName
+                    .toLowerCase()
+                    .includes(vicarSearchQuery.toLowerCase());
+                  const matchesForane =
+                    vicarFilterForane === "All" ||
+                    (s as any).forane === vicarFilterForane;
+                  return matchesSearch && matchesForane;
+                });
+
+              if (parishVicarList.length === 0) {
+                return (
+                  <div className="py-16 text-center text-muted-foreground">
+                    No parishes found matching the selected filters.
+                  </div>
+                );
+              }
+
+              return (
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {parishVicarList.map((parish) => (
+                    <Card
+                      key={parish.id}
+                      className="overflow-hidden border shadow-sm hover:shadow-md transition-shadow"
+                    >
+                      <CardContent className="p-4 space-y-3">
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <h3 className="font-bold text-indigo-950 dark:text-indigo-100 leading-snug">
+                              {parish.schoolName}
+                            </h3>
+                            {(parish as any).forane && (
+                              <span className="text-xs text-muted-foreground">
+                                {(parish as any).forane} Forane
+                              </span>
+                            )}
+                          </div>
+                          <Badge
+                            variant="outline"
+                            className="text-[10px] shrink-0"
+                          >
+                            {selectedAcademicYear}
+                          </Badge>
+                        </div>
+
+                        <div className="space-y-2 text-xs bg-muted/40 p-3 rounded-md border">
+                          <div>
+                            <span className="font-semibold text-emerald-700 dark:text-emerald-400">
+                              Incoming Observer:
+                            </span>{" "}
+                            {parish.incomingAssignment ? (
+                              <span className="text-foreground">
+                                <strong>{parish.incomingAssignment.teacherName}</strong>{" "}
+                                (from {parish.incomingAssignment.sourceSchoolName})
+                              </span>
+                            ) : (
+                              <span className="italic text-muted-foreground">
+                                Not assigned
+                              </span>
+                            )}
+                          </div>
+                          <div>
+                            <span className="font-semibold text-blue-700 dark:text-blue-400">
+                              Outgoing Observer(s):
+                            </span>{" "}
+                            {parish.outgoingAssignments.length > 0 ? (
+                              <span className="text-foreground">
+                                {parish.outgoingAssignments
+                                  .map(
+                                    (o: any) =>
+                                      `${o.teacherName} (to ${o.targetSchoolName})`,
+                                  )
+                                  .join(", ")}
+                              </span>
+                            ) : (
+                              <span className="italic text-muted-foreground">
+                                None
+                              </span>
+                            )}
+                          </div>
+                        </div>
+
+                        <Button
+                          size="sm"
+                          className="w-full gap-2 bg-indigo-900 hover:bg-indigo-800 text-white"
+                          onClick={() => {
+                            toast.info("Generating Vicar Letter PDF...");
+                            IndividualObserverPdfService.generateVicarLetterPdf({
+                              parishName: parish.schoolName,
+                              forane: (parish as any).forane,
+                              incomingAssignment: parish.incomingAssignment,
+                              outgoingAssignments: parish.outgoingAssignments,
+                              eventDate: expirationDate
+                                ? expirationDate.toISOString()
+                                : null,
+                            }).catch(() =>
+                              toast.error("Failed to generate Vicar Letter PDF"),
+                            );
+                          }}
+                        >
+                          <FileDown className="h-4 w-4" />
+                          Download Vicar PDF
+                        </Button>
+                      </CardContent>
+                    </Card>
+                  ))}
+                </div>
+              );
+            })()}
           </div>
         </TabsContent>
 

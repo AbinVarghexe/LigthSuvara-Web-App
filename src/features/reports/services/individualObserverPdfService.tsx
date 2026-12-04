@@ -1,8 +1,15 @@
 import { createRoot } from 'react-dom/client';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
-import { ObserverDutyOrderPdfTemplate, ObserverAdminPdfTemplate, ObserverSubmissionReportPdfTemplate } from '../../../pages/reports/templates/ObserverIndividualPdfTemplates';
+import {
+    ObserverDutyOrderPdfTemplate,
+    ObserverAdminPdfTemplate,
+    ObserverSubmissionReportPdfTemplate,
+    ObserverVicarPdfTemplate
+} from '../../../pages/reports/templates/ObserverIndividualPdfTemplates';
 import logoUrl from '../../../assets/Logo.png';
+import reportLogoUrl from '../../../assets/reportlogo.jpg';
+import directorSignatureUrl from '../../../assets/director_signature.png';
 
 // Helper to convert image URL to Base64
 async function fetchImageAsBase64(url: string): Promise<string> {
@@ -58,7 +65,10 @@ export const IndividualObserverPdfService = {
         document.body.appendChild(wrapper);
 
         try {
-            const logoBase64 = await fetchImageAsBase64(logoUrl);
+            const [logoBase64, signatureBase64] = await Promise.all([
+                fetchImageAsBase64(reportLogoUrl),
+                fetchImageAsBase64(directorSignatureUrl),
+            ]);
 
             const root = createRoot(wrapper);
             await new Promise<void>((resolve) => {
@@ -67,6 +77,7 @@ export const IndividualObserverPdfService = {
                         <ObserverDutyOrderPdfTemplate
                             assignment={assignment}
                             logoBase64={logoBase64}
+                            signatureBase64={signatureBase64}
                             eventDate={eventDate}
                         />
                     </div>
@@ -82,7 +93,7 @@ export const IndividualObserverPdfService = {
                 scale: 4,
                 useCORS: true,
                 logging: false,
-                windowWidth: 600,
+                windowWidth: 640,
                 backgroundColor: '#ffffff'
             });
 
@@ -93,13 +104,22 @@ export const IndividualObserverPdfService = {
                 format: 'a4'
             });
 
-            const margin = 10;
+            const margin = 8;
             const pdfWidth = pdf.internal.pageSize.getWidth();
-            const effectiveWidth = pdfWidth - (margin * 2);
-            const imgHeight = (canvas.height * effectiveWidth) / canvas.width;
+            const pdfHeight = pdf.internal.pageSize.getHeight();
+            const maxHeight = pdfHeight - (margin * 2);
+            let effectiveWidth = pdfWidth - (margin * 2);
+            let imgHeight = (canvas.height * effectiveWidth) / canvas.width;
 
-            pdf.addImage(imgData, 'JPEG', margin, margin, effectiveWidth, imgHeight);
-            pdf.save(`Observer_Duty_Order_${assignment.teacherName.replace(/\\s+/g, '_')}.pdf`);
+            if (imgHeight > maxHeight) {
+                const ratio = maxHeight / imgHeight;
+                imgHeight = maxHeight;
+                effectiveWidth = effectiveWidth * ratio;
+            }
+            const xOffset = (pdfWidth - effectiveWidth) / 2;
+
+            pdf.addImage(imgData, 'JPEG', xOffset, margin, effectiveWidth, imgHeight);
+            pdf.save(`Observer_Duty_Order_${assignment.teacherName.replace(/\s+/g, '_')}.pdf`);
 
         } catch (error) {
             console.error('Duty Order PDF failure:', error);
@@ -140,7 +160,7 @@ export const IndividualObserverPdfService = {
                 scale: 4,
                 useCORS: true,
                 logging: false,
-                windowWidth: 600,
+                windowWidth: 640,
                 backgroundColor: '#ffffff'
             });
 
@@ -197,7 +217,7 @@ export const IndividualObserverPdfService = {
                 scale: 4,
                 useCORS: true,
                 logging: false,
-                windowWidth: 600,
+                windowWidth: 640,
                 backgroundColor: '#ffffff'
             });
 
@@ -218,6 +238,85 @@ export const IndividualObserverPdfService = {
 
         } catch (error) {
             console.error('Observer Report PDF failure:', error);
+            throw error;
+        } finally {
+            try { document.body.removeChild(wrapper); } catch (e) { /* ignore */ }
+        }
+    },
+
+    generateVicarLetterPdf: async (params: {
+        parishName: string;
+        forane?: string;
+        incomingAssignment: any | null;
+        outgoingAssignments: any[];
+        eventDate: string | null;
+    }) => {
+        const wrapper = document.createElement('div');
+        wrapper.style.position = 'absolute';
+        wrapper.style.left = '-9999px';
+        wrapper.style.top = '-9999px';
+        document.body.appendChild(wrapper);
+
+        try {
+            const [logoBase64, signatureBase64] = await Promise.all([
+                fetchImageAsBase64(reportLogoUrl),
+                fetchImageAsBase64(directorSignatureUrl),
+            ]);
+
+            const root = createRoot(wrapper);
+            await new Promise<void>((resolve) => {
+                root.render(
+                    <div id="observer-vicar-pdf-container">
+                        <ObserverVicarPdfTemplate
+                            parishName={params.parishName}
+                            forane={params.forane}
+                            incomingAssignment={params.incomingAssignment}
+                            outgoingAssignments={params.outgoingAssignments}
+                            logoBase64={logoBase64}
+                            signatureBase64={signatureBase64}
+                            eventDate={params.eventDate}
+                        />
+                    </div>
+                );
+                setTimeout(resolve, 500);
+            });
+
+            const element = document.getElementById('observer-vicar-pdf-container');
+            if (!element) throw new Error('PDF container not found');
+
+            const canvas = await html2canvas(element, {
+                scale: 4,
+                useCORS: true,
+                logging: false,
+                windowWidth: 640,
+                backgroundColor: '#ffffff'
+            });
+
+            const imgData = canvas.toDataURL('image/jpeg', 1.0);
+            const pdf = new jsPDF({
+                orientation: 'portrait',
+                unit: 'mm',
+                format: 'a4'
+            });
+
+            const margin = 8;
+            const pdfWidth = pdf.internal.pageSize.getWidth();
+            const pdfHeight = pdf.internal.pageSize.getHeight();
+            const maxHeight = pdfHeight - (margin * 2);
+            let effectiveWidth = pdfWidth - (margin * 2);
+            let imgHeight = (canvas.height * effectiveWidth) / canvas.width;
+
+            if (imgHeight > maxHeight) {
+                const ratio = maxHeight / imgHeight;
+                imgHeight = maxHeight;
+                effectiveWidth = effectiveWidth * ratio;
+            }
+            const xOffset = (pdfWidth - effectiveWidth) / 2;
+
+            pdf.addImage(imgData, 'JPEG', xOffset, margin, effectiveWidth, imgHeight);
+            pdf.save(`Vicar_Letter_${params.parishName.replace(/\s+/g, '_')}.pdf`);
+        } catch (error) {
+            console.error('Vicar Letter PDF failure:', error);
             throw error;
         } finally {
             try { document.body.removeChild(wrapper); } catch (e) { /* ignore */ }
