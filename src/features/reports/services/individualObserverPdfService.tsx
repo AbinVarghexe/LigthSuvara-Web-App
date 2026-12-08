@@ -247,7 +247,8 @@ export const IndividualObserverPdfService = {
     generateVicarLetterPdf: async (params: {
         parishName: string;
         forane?: string;
-        incomingAssignment: any | null;
+        incomingAssignment?: any | null;
+        incomingAssignments?: any[];
         outgoingAssignments: any[];
         eventDate: string | null;
     }) => {
@@ -271,6 +272,7 @@ export const IndividualObserverPdfService = {
                             parishName={params.parishName}
                             forane={params.forane}
                             incomingAssignment={params.incomingAssignment}
+                            incomingAssignments={params.incomingAssignments}
                             outgoingAssignments={params.outgoingAssignments}
                             logoBase64={logoBase64}
                             signatureBase64={signatureBase64}

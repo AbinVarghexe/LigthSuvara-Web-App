@@ -266,6 +266,7 @@ export const ObserverDutyOrderPdfTemplate = ({ assignment, logoBase64, signature
 export const ObserverVicarPdfTemplate = ({
     parishName,
     incomingAssignment,
+    incomingAssignments = [],
     outgoingAssignments = [],
     logoBase64,
     signatureBase64,
@@ -274,23 +275,28 @@ export const ObserverVicarPdfTemplate = ({
     const todayDate = formatShortDate();
     const dates = getMalayalamExamDates(eventDate);
     const examDateText = dates.fullExamDate;
-    const incomingHonorific = getMalayalamHonorifics(incomingAssignment?.teacherGender, incomingAssignment?.teacherName);
 
-    const incomingSchool = incomingAssignment?.sourceSchoolName || "................................................";
-    const incomingTeacher = incomingAssignment?.teacherName || "................................................";
+    const incomingList =
+        incomingAssignments && incomingAssignments.length > 0
+            ? incomingAssignments
+            : incomingAssignment
+                ? [incomingAssignment]
+                : [];
+
+    const singleIncoming = incomingList[0] || null;
+    const incomingHonorific = getMalayalamHonorifics(singleIncoming?.teacherGender, singleIncoming?.teacherName);
+
+    const incomingSchool = singleIncoming?.sourceSchoolName || "................................................";
+    const incomingTeacher = singleIncoming?.teacherName || "................................................";
 
     const hasOutgoing = outgoingAssignments && outgoingAssignments.length > 0;
     const outgoingTargetSchools = hasOutgoing
-        ? outgoingAssignments.map((o: any) => o.targetSchoolName).join(", ")
+        ? Array.from(new Set(outgoingAssignments.map((o: any) => o.targetSchoolName).filter(Boolean))).join(", ")
         : "................................................";
     const outgoingTeachers = hasOutgoing
-        ? outgoingAssignments
-            .map((o: any) =>
-                outgoingAssignments.length > 1
-                    ? `${o.teacherName} (${o.targetSchoolName})`
-                    : o.teacherName
-            )
-            .join(", ")
+        ? outgoingAssignments.length === 1
+            ? `${outgoingAssignments[0].teacherName}ന്`
+            : outgoingAssignments.map((o: any) => o.teacherName).join(", ")
         : "................................................";
 
     return (
@@ -323,15 +329,37 @@ export const ObserverVicarPdfTemplate = ({
             </div>
 
             <div style={{ textAlign: 'justify', textIndent: '36px', marginBottom: '14px', lineHeight: '1.8' }}>
-                <strong style={{ fontWeight: 700 }}>{examDateText} ഞായറാഴ്ച ഉച്ചകഴിഞ്ഞ് 1.30 മുതൽ 4.00 വരെ</strong> നടക്കുന്ന സെന്റ് തോമസ് വിഭാഗത്തിന്റെ വാർഷികപ്പരീക്ഷയുടെയും സെന്റ് ഡൊമിനിക് സാവിയോ, സെന്റ് അൽഫോൻസാ വിഭാഗങ്ങളുടെ മത്സരപ്പരീക്ഷയുടെയും സൂപ്പർവൈസറായി{' '}
-                <strong style={{ fontWeight: 700 }}>
-                    {incomingSchool}
-                </strong>{' '}
-                സൺഡേ സ്കൂളിലെ{' '}
-                <strong style={{ fontWeight: 700 }}>
-                    {incomingTeacher}
-                </strong>{' '}
-                നിയമിച്ചിരിക്കുന്നു. {incomingHonorific.dative} ആവശ്യമായ സഹായസഹകരണങ്ങൾ നല്‌കുമല്ലോ.
+                <strong style={{ fontWeight: 700 }}>{examDateText} ഞായറാഴ്ച ഉച്ചകഴിഞ്ഞ് 1.30 മുതൽ 4.00 വരെ</strong> നടക്കുന്ന സെന്റ് തോമസ് വിഭാഗത്തിന്റെ വാർഷികപ്പരീക്ഷയുടെയും സെന്റ് ഡൊമിനിക് സാവിയോ, സെന്റ് അൽഫോൻസാ വിഭാഗങ്ങളുടെ മത്സരപ്പരീക്ഷയുടെയും{' '}
+                {incomingList.length > 1 ? (
+                    <>
+                        സൂപ്പർവൈസർമാരായി{' '}
+                        {incomingList.map((inc: any, idx: number) => (
+                            <span key={inc.id || idx}>
+                                {idx > 0 && ', '}
+                                <strong style={{ fontWeight: 700 }}>
+                                    {inc.sourceSchoolName || "................................................"}
+                                </strong>{' '}
+                                സൺഡേ സ്കൂളിലെ{' '}
+                                <strong style={{ fontWeight: 700 }}>
+                                    {inc.teacherName || "................................................"}
+                                </strong>
+                            </span>
+                        ))}{' '}
+                        എന്നിവരെ നിയമിച്ചിരിക്കുന്നു. ഇവർക്ക് ആവശ്യമായ സഹായസഹകരണങ്ങൾ നല്‌കുമല്ലോ.
+                    </>
+                ) : (
+                    <>
+                        സൂപ്പർവൈസറായി{' '}
+                        <strong style={{ fontWeight: 700 }}>
+                            {incomingSchool}
+                        </strong>{' '}
+                        സൺഡേ സ്കൂളിലെ{' '}
+                        <strong style={{ fontWeight: 700 }}>
+                            {incomingTeacher}
+                        </strong>{' '}
+                        നിയമിച്ചിരിക്കുന്നു. {incomingHonorific.dative} ആവശ്യമായ സഹായസഹകരണങ്ങൾ നല്‌കുമല്ലോ.
+                    </>
+                )}
             </div>
 
             <div style={{ textAlign: 'justify', textIndent: '36px', marginBottom: '18px', lineHeight: '1.8' }}>

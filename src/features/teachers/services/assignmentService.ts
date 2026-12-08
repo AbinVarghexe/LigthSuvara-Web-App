@@ -30,19 +30,7 @@ export const AssignmentService = {
     const teacherId = teacher.id;
     const targetSchoolId = targetSchool.id;
 
-    // 1. Check if the target school already has an assignment for this year
-    const schoolQ = query(
-      collection(db, ASSIGNMENTS_COLLECTION),
-      where("targetSchoolId", "==", targetSchoolId),
-      where("academicYear", "==", academicYear),
-      where("type", "==", type)
-    );
-    const schoolExisting = await getDocs(schoolQ);
-    if (!schoolExisting.empty) {
-      throw new Error("This school already has an assigned observer for this year.");
-    }
-
-    // 2. Check if the teacher is already assigned for this year
+    // 1. Check if the teacher is already assigned for this year
     const teacherQ = query(
       collection(db, ASSIGNMENTS_COLLECTION),
       where("teacherId", "==", teacherId),

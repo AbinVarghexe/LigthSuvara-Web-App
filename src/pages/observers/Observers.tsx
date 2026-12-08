@@ -8,6 +8,7 @@ import {
   Calendar,
   History,
   Eye,
+  Plus,
 } from "lucide-react";
 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -303,12 +304,17 @@ export function Observers() {
 
   // Filtered Schools for Assignments tab
   const schoolsWithStatus = schools.map((s) => {
-    const assignment = assignments.find(
+    const schoolIds: string[] = s.ids || [s.id];
+    const schoolAssignments = assignments.filter(
       (a) =>
-        a.targetSchoolId === s.id && 
+        (a.targetSchoolId === s.id || schoolIds.includes(a.targetSchoolId)) &&
         normalizeYear(a.academicYear) === normalizeYear(selectedAcademicYear),
     );
-    return { ...s, assignment };
+    return {
+      ...s,
+      assignments: schoolAssignments,
+      assignment: schoolAssignments[0] || null,
+    };
   });
 
   const filteredSchools = schoolsWithStatus.filter((s) => {
@@ -318,7 +324,9 @@ export function Observers() {
         ?.toLowerCase()
         .includes(schoolSearchQuery.toLowerCase());
     const matchesTab =
-      assignmentSubTab === "assigned" ? !!s.assignment : !s.assignment;
+      assignmentSubTab === "assigned"
+        ? s.assignments.length > 0
+        : s.assignments.length === 0;
     const matchesForane =
       assignFilterSchoolForane === "All" ||
       (s as any).forane === assignFilterSchoolForane;
@@ -737,139 +745,165 @@ export function Observers() {
                       <div
                         className={cn(
                           "p-3 rounded-xl",
-                          school.assignment
+                          school.assignments.length > 0
                             ? "bg-indigo-50 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300"
                             : "bg-orange-50 text-orange-700 dark:bg-orange-900/40 dark:text-orange-300",
                         )}
                       >
                         <ArrowRight className="h-6 w-6" />
                       </div>
-                      <div className="flex-1 space-y-1">
+                      <div className="flex-1 space-y-1 min-w-0">
                         <h3 className="font-bold text-indigo-950 dark:text-indigo-100 truncate max-w-[200px]">
                           {school.schoolname || school.name}
                         </h3>
-                        {school.assignment ? (
-                          <>
-                            <p className="text-sm font-semibold text-indigo-800 dark:text-indigo-200">
-                              Observer: {school.assignment.teacherName}
-                            </p>
-                            <p className="text-xs text-muted-foreground">
-                              From: {school.assignment.sourceSchoolName}
-                            </p>
-                            <div className="flex justify-between items-center mt-3">
-                              <Badge
-                                variant="outline"
-                                className="text-[10px] bg-indigo-50/50 border-indigo-100 dark:bg-indigo-900/20 dark:border-indigo-800 uppercase tracking-wider font-bold text-indigo-700 dark:text-indigo-300 px-2"
+                        {school.assignments.length > 0 ? (
+                          <div className="space-y-2.5">
+                            {school.assignments.map((assignment: any, idx: number) => (
+                              <div
+                                key={assignment.id || idx}
+                                className={cn(
+                                  idx > 0 && "border-t border-slate-100 dark:border-slate-800 pt-2.5",
+                                )}
                               >
-                                {school.assignment.accessCode}
-                              </Badge>
-                              <div className="flex gap-1">
-                                <DropdownMenu>
-                                  <DropdownMenuTrigger asChild>
+                                <p className="text-sm font-semibold text-indigo-800 dark:text-indigo-200">
+                                  Observer{school.assignments.length > 1 ? ` ${idx + 1}` : ""}:{" "}
+                                  {assignment.teacherName}
+                                </p>
+                                <p className="text-xs text-muted-foreground">
+                                  From: {assignment.sourceSchoolName}
+                                </p>
+                                <div className="flex justify-between items-center mt-2">
+                                  <Badge
+                                    variant="outline"
+                                    className="text-[10px] bg-indigo-50/50 border-indigo-100 dark:bg-indigo-900/20 dark:border-indigo-800 uppercase tracking-wider font-bold text-indigo-700 dark:text-indigo-300 px-2"
+                                  >
+                                    {assignment.accessCode}
+                                  </Badge>
+                                  <div className="flex gap-1">
+                                    <DropdownMenu>
+                                      <DropdownMenuTrigger asChild>
+                                        <Button
+                                          variant="ghost"
+                                          size="icon"
+                                          className="h-8 w-8 text-indigo-500 hover:bg-indigo-50 focus-visible:ring-0 focus-visible:ring-offset-0"
+                                        >
+                                          <FileDown className="h-4 w-4" />
+                                        </Button>
+                                      </DropdownMenuTrigger>
+                                      <DropdownMenuContent
+                                        align="end"
+                                        className="w-56 font-medium"
+                                      >
+                                        <DropdownMenuItem
+                                          onClick={() => {
+                                            toast.info(
+                                              "Generating Duty Order PDF...",
+                                            );
+                                            const teacher = allTeachers.find(
+                                              (t) => t.id === assignment.teacherId,
+                                            );
+                                            const enrichedAssignment = {
+                                              ...assignment,
+                                              teacherGender:
+                                                assignment.teacherGender ||
+                                                teacher?.gender ||
+                                                "",
+                                            };
+                                            IndividualObserverPdfService.generateDutyOrderPdf(
+                                              enrichedAssignment,
+                                              expirationDate
+                                                ? expirationDate.toISOString()
+                                                : null,
+                                            ).catch(() =>
+                                              toast.error("Failed to generate PDF"),
+                                            );
+                                          }}
+                                        >
+                                          Duty Order (Observer)
+                                        </DropdownMenuItem>
+                                        <DropdownMenuItem
+                                          onClick={() => {
+                                            toast.info(
+                                              "Generating Admin Report PDF...",
+                                            );
+                                            IndividualObserverPdfService.generateAdminReportPdf(
+                                              assignment,
+                                              expirationDate
+                                                ? expirationDate.toISOString()
+                                                : null,
+                                            ).catch(() =>
+                                              toast.error("Failed to generate PDF"),
+                                            );
+                                          }}
+                                        >
+                                          Assignment Record (Admin)
+                                        </DropdownMenuItem>
+                                        {assignment.remarks && (
+                                          <DropdownMenuItem
+                                            onClick={() => {
+                                              toast.info(
+                                                "Generating Observer Report PDF...",
+                                              );
+                                              IndividualObserverPdfService.generateObserverReportPdf(
+                                                assignment,
+                                              ).catch(() =>
+                                                toast.error("Failed to generate PDF"),
+                                              );
+                                            }}
+                                          >
+                                            Observer Report (Submission)
+                                          </DropdownMenuItem>
+                                        )}
+                                      </DropdownMenuContent>
+                                    </DropdownMenu>
                                     <Button
                                       variant="ghost"
                                       size="icon"
-                                      className="h-8 w-8 text-indigo-500 hover:bg-indigo-50 focus-visible:ring-0 focus-visible:ring-offset-0"
+                                      className="h-8 w-8 text-indigo-500 hover:bg-indigo-50"
+                                      onClick={() =>
+                                        setViewSubmissionAssignment(assignment)
+                                      }
                                     >
-                                      <FileDown className="h-4 w-4" />
+                                      <Eye className="h-4 w-4" />
                                     </Button>
-                                  </DropdownMenuTrigger>
-                                  <DropdownMenuContent
-                                    align="end"
-                                    className="w-56 font-medium"
-                                  >
-                                    <DropdownMenuItem
-                                      onClick={() => {
-                                        toast.info(
-                                          "Generating Duty Order PDF...",
-                                        );
-                                        const teacher = allTeachers.find(
-                                          (t) => t.id === school.assignment.teacherId,
-                                        );
-                                        const enrichedAssignment = {
-                                          ...school.assignment,
-                                          teacherGender:
-                                            school.assignment.teacherGender ||
-                                            teacher?.gender ||
-                                            "",
-                                        };
-                                        IndividualObserverPdfService.generateDutyOrderPdf(
-                                          enrichedAssignment,
-                                          expirationDate
-                                            ? expirationDate.toISOString()
-                                            : null,
-                                        ).catch(() =>
-                                          toast.error("Failed to generate PDF"),
-                                        );
-                                      }}
-                                    >
-                                      Duty Order (Observer)
-                                    </DropdownMenuItem>
-                                    <DropdownMenuItem
-                                      onClick={() => {
-                                        toast.info(
-                                          "Generating Admin Report PDF...",
-                                        );
-                                        IndividualObserverPdfService.generateAdminReportPdf(
-                                          school.assignment,
-                                          expirationDate
-                                            ? expirationDate.toISOString()
-                                            : null,
-                                        ).catch(() =>
-                                          toast.error("Failed to generate PDF"),
-                                        );
-                                      }}
-                                    >
-                                      Assignment Record (Admin)
-                                    </DropdownMenuItem>
-                                    {school.assignment.remarks && (
-                                      <DropdownMenuItem
-                                        onClick={() => {
-                                          toast.info(
-                                            "Generating Observer Report PDF...",
-                                          );
-                                          IndividualObserverPdfService.generateObserverReportPdf(
-                                            school.assignment,
-                                          ).catch(() =>
-                                            toast.error("Failed to generate PDF"),
-                                          );
-                                        }}
+                                    {isEditable && (
+                                      <Button
+                                        variant="ghost"
+                                        size="icon"
+                                        className="h-8 w-8 text-red-500 hover:bg-red-50"
+                                        onClick={() =>
+                                          handleDelete(
+                                            assignment.id,
+                                            assignment.teacherId,
+                                          )
+                                        }
                                       >
-                                        Observer Report (Submission)
-                                      </DropdownMenuItem>
+                                        <Trash2 className="h-4 w-4" />
+                                      </Button>
                                     )}
-                                  </DropdownMenuContent>
-                                </DropdownMenu>
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  className="h-8 w-8 text-indigo-500 hover:bg-indigo-50"
-                                  onClick={() =>
-                                    setViewSubmissionAssignment(
-                                      school.assignment,
-                                    )
-                                  }
-                                >
-                                  <Eye className="h-4 w-4" />
-                                </Button>
-                                {isEditable && (
-                                  <Button
-                                    variant="ghost"
-                                    size="icon"
-                                    className="h-8 w-8 text-red-500 hover:bg-red-50"
-                                    onClick={() =>
-                                      handleDelete(
-                                        school.assignment.id,
-                                        school.assignment.teacherId,
-                                      )
-                                    }
-                                  >
-                                    <Trash2 className="h-4 w-4" />
-                                  </Button>
-                                )}
+                                  </div>
+                                </div>
                               </div>
-                            </div>
-                          </>
+                            ))}
+                            {isEditable && (
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                className="w-full mt-2 border-indigo-200 text-indigo-700 hover:bg-indigo-50 hover:text-indigo-800 font-semibold gap-1.5"
+                                onClick={() => {
+                                  setSelectedTargetSchool(school);
+                                  setAssignFilterForane("All");
+                                  setAssignFilterParishId("All");
+                                  setAssignFilterClass("All");
+                                  setAssignSearchQuery("");
+                                  setIsAssignDialogOpen(true);
+                                }}
+                              >
+                                <Plus className="h-3.5 w-3.5" />
+                                Add Another
+                              </Button>
+                            )}
+                          </div>
                         ) : (
                           <>
                             <p className="text-sm text-muted-foreground italic">
@@ -958,22 +992,21 @@ export function Observers() {
                 .map((s) => {
                   const schoolIds: string[] = s.ids || [s.id];
                   const schoolName = s.schoolname || s.name;
-                  const rawIncoming =
-                    yearAssignments.find((a) =>
-                      schoolIds.includes(a.targetSchoolId),
-                    ) || null;
-                  const incomingTeacherObj = rawIncoming
-                    ? allTeachers.find((t) => t.id === rawIncoming.teacherId)
-                    : null;
-                  const incomingAssignment = rawIncoming
-                    ? {
+                  const incomingAssignments = yearAssignments
+                    .filter((a) => schoolIds.includes(a.targetSchoolId))
+                    .map((rawIncoming) => {
+                      const incomingTeacherObj = allTeachers.find(
+                        (t) => t.id === rawIncoming.teacherId,
+                      );
+                      return {
                         ...rawIncoming,
                         teacherGender:
                           rawIncoming.teacherGender ||
                           incomingTeacherObj?.gender ||
                           "",
-                      }
-                    : null;
+                      };
+                    });
+                  const incomingAssignment = incomingAssignments[0] || null;
                   const outgoingAssignments = yearAssignments.filter(
                     (a) =>
                       schoolIds.includes(a.sourceSchoolId) ||
@@ -983,6 +1016,7 @@ export function Observers() {
                     ...s,
                     schoolName,
                     incomingAssignment,
+                    incomingAssignments,
                     outgoingAssignments,
                   };
                 })
@@ -1034,12 +1068,17 @@ export function Observers() {
                         <div className="space-y-2 text-xs bg-muted/40 p-3 rounded-md border">
                           <div>
                             <span className="font-semibold text-emerald-700 dark:text-emerald-400">
-                              Incoming Observer:
+                              Incoming Observer{parish.incomingAssignments.length > 1 ? "(s)" : ""}:
                             </span>{" "}
-                            {parish.incomingAssignment ? (
+                            {parish.incomingAssignments.length > 0 ? (
                               <span className="text-foreground">
-                                <strong>{parish.incomingAssignment.teacherName}</strong>{" "}
-                                (from {parish.incomingAssignment.sourceSchoolName})
+                                {parish.incomingAssignments.map((inc: any, idx: number) => (
+                                  <span key={inc.id || idx}>
+                                    {idx > 0 && ", "}
+                                    <strong>{inc.teacherName}</strong>{" "}
+                                    (from {inc.sourceSchoolName})
+                                  </span>
+                                ))}
                               </span>
                             ) : (
                               <span className="italic text-muted-foreground">
@@ -1077,6 +1116,7 @@ export function Observers() {
                               parishName: parish.schoolName,
                               forane: (parish as any).forane,
                               incomingAssignment: parish.incomingAssignment,
+                              incomingAssignments: parish.incomingAssignments,
                               outgoingAssignments: parish.outgoingAssignments,
                               eventDate: expirationDate
                                 ? expirationDate.toISOString()
@@ -1435,170 +1475,102 @@ export function Observers() {
             </div>
 
             {/* Selection Area */}
-            <div className="border rounded-xl bg-slate-50/50 overflow-hidden">
-              <div className="p-3 border-b bg-white flex justify-between items-center">
-                <h3 className="text-xs font-bold text-slate-600 uppercase">
-                  Available Observers
-                </h3>
-                <span className="text-[10px] font-bold text-indigo-600 px-2 py-0.5 bg-indigo-50 rounded-full">
-                  {
-                    allTeachers.filter((t) => {
-                      const teacherSchool = schools.find(
-                        (s) => s.id === t.schoolId,
-                      );
-                      const matchesForane =
-                        assignFilterForane === "All" ||
-                        teacherSchool?.forane === assignFilterForane;
-                      const matchesSchool =
-                        assignFilterParishId === "All" ||
-                        t.schoolId === assignFilterParishId;
-                      const matchesClass =
-                        assignFilterClass === "All" ||
-                        (t.classes &&
-                          (Array.isArray(t.classes)
-                            ? t.classes.includes(assignFilterClass)
-                            : String(t.classes) === assignFilterClass));
-                      const matchesSearch = t.name
-                        .toLowerCase()
-                        .includes(assignSearchQuery.toLowerCase());
-                      const isEligible =
-                        !t.deleted &&
-                        t.schoolId !== selectedTargetSchool?.id &&
-                        !assignments.some(
-                          (a) =>
-                            a.teacherId === t.id &&
-                            a.academicYear === selectedAcademicYear,
-                        );
-                      return (
-                        matchesForane &&
-                        matchesSchool &&
-                        matchesClass &&
-                        matchesSearch &&
-                        isEligible
-                      );
-                    }).length
-                  }{" "}
-                  found
-                </span>
-              </div>
-              <div className="h-[300px] overflow-y-auto p-2 space-y-1">
-                {allTeachers
-                  .filter((t) => {
-                    const teacherSchool = schools.find(
-                      (s) => s.id === t.schoolId,
-                    );
-                    const matchesForane =
-                      assignFilterForane === "All" ||
-                      teacherSchool?.forane === assignFilterForane;
-                    const matchesSchool =
-                      assignFilterParishId === "All" ||
-                      t.schoolId === assignFilterParishId;
-                    const matchesClass =
-                      assignFilterClass === "All" ||
-                      (t.classes &&
-                        (Array.isArray(t.classes)
-                          ? t.classes.includes(assignFilterClass)
-                          : String(t.classes) === assignFilterClass));
-                    const matchesSearch = t.name
-                      .toLowerCase()
-                      .includes(assignSearchQuery.toLowerCase());
-                    const isEligible =
-                      !t.deleted &&
-                      t.schoolId !== selectedTargetSchool?.id &&
-                      !assignments.some(
-                        (a) =>
-                          a.teacherId === t.id &&
-                          a.academicYear === selectedAcademicYear,
-                      );
-                    return (
-                      matchesForane &&
-                      matchesSchool &&
-                      matchesClass &&
-                      matchesSearch &&
-                      isEligible
-                    );
-                  })
-                  .map((teacher) => (
-                    <div
-                      key={teacher.id}
-                      className="flex items-center justify-between p-3 bg-white rounded-lg border border-slate-100 hover:border-indigo-300 hover:shadow-sm transition-all group"
-                    >
-                      <div>
-                        <p className="font-bold text-slate-900 leading-tight">
-                          {teacher.name}
-                        </p>
-                        <p className="text-[10px] text-slate-500 mt-0.5">
-                          {(teacher as any).schoolName ||
-                            schools.find(
-                              (s) => s.id === (teacher as any).schoolId,
-                            )?.name}{" "}
-                           • Class{" "}
-                          {(() => {
-                            const classesVal = Array.isArray(teacher.classes)
-                              ? teacher.classes.join(", ")
-                              : teacher.classes || "N/A";
-                            return classesVal.toLowerCase().startsWith("class ")
-                              ? classesVal.substring(6)
-                              : classesVal;
-                          })()}
-                        </p>
-                      </div>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        className="h-8 text-indigo-600 hover:text-indigo-700 hover:bg-indigo-50 font-bold text-xs"
-                        onClick={() => handleAssign(teacher)}
-                        disabled={!!assigning}
+            {(() => {
+              const targetIds: string[] = selectedTargetSchool?.ids || (selectedTargetSchool?.id ? [selectedTargetSchool.id] : []);
+              const eligibleAssignTeachers = allTeachers.filter((t) => {
+                const teacherSchool = schools.find((s) => s.id === t.schoolId);
+                const matchesForane =
+                  assignFilterForane === "All" ||
+                  teacherSchool?.forane === assignFilterForane;
+                const matchesSchool =
+                  assignFilterParishId === "All" ||
+                  t.schoolId === assignFilterParishId;
+                const matchesClass =
+                  assignFilterClass === "All" ||
+                  (t.classes &&
+                    (Array.isArray(t.classes)
+                      ? t.classes.includes(assignFilterClass)
+                      : String(t.classes) === assignFilterClass));
+                const matchesSearch = t.name
+                  .toLowerCase()
+                  .includes(assignSearchQuery.toLowerCase());
+                const isEligible =
+                  !t.deleted &&
+                  !(t.schoolId && targetIds.includes(t.schoolId)) &&
+                  !assignments.some(
+                    (a) =>
+                      a.teacherId === t.id &&
+                      normalizeYear(a.academicYear) === normalizeYear(selectedAcademicYear),
+                  );
+                return (
+                  matchesForane &&
+                  matchesSchool &&
+                  matchesClass &&
+                  matchesSearch &&
+                  isEligible
+                );
+              });
+
+              return (
+                <div className="border rounded-xl bg-slate-50/50 overflow-hidden">
+                  <div className="p-3 border-b bg-white flex justify-between items-center">
+                    <h3 className="text-xs font-bold text-slate-600 uppercase">
+                      Available Observers
+                    </h3>
+                    <span className="text-[10px] font-bold text-indigo-600 px-2 py-0.5 bg-indigo-50 rounded-full">
+                      {eligibleAssignTeachers.length} found
+                    </span>
+                  </div>
+                  <div className="h-[300px] overflow-y-auto p-2 space-y-1">
+                    {eligibleAssignTeachers.map((teacher) => (
+                      <div
+                        key={teacher.id}
+                        className="flex items-center justify-between p-3 bg-white rounded-lg border border-slate-100 hover:border-indigo-300 hover:shadow-sm transition-all group"
                       >
-                        {assigning === teacher.id ? (
-                          <Loader2 className="h-4 w-4 animate-spin" />
-                        ) : (
-                          "Assign"
-                        )}
-                      </Button>
-                    </div>
-                  ))}
-                {allTeachers.filter((t) => {
-                  const teacherSchool = schools.find(
-                    (s) => s.id === t.schoolId,
-                  );
-                  const matchesForane =
-                    assignFilterForane === "All" ||
-                    teacherSchool?.forane === assignFilterForane;
-                  const matchesSchool =
-                    assignFilterParishId === "All" ||
-                    t.schoolId === assignFilterParishId;
-                  const matchesClass =
-                    assignFilterClass === "All" ||
-                    (t.classes &&
-                      (Array.isArray(t.classes)
-                        ? t.classes.includes(assignFilterClass)
-                        : String(t.classes) === assignFilterClass));
-                  const matchesSearch = t.name
-                    .toLowerCase()
-                    .includes(assignSearchQuery.toLowerCase());
-                  const isEligible =
-                    !t.deleted &&
-                    t.schoolId !== selectedTargetSchool?.id &&
-                    !assignments.some(
-                      (a) =>
-                        a.teacherId === t.id &&
-                        a.academicYear === selectedAcademicYear,
-                    );
-                  return (
-                    matchesForane &&
-                    matchesSchool &&
-                    matchesClass &&
-                    matchesSearch &&
-                    isEligible
-                  );
-                }).length === 0 && (
-                    <div className="py-20 text-center text-slate-400 italic text-sm">
-                      No eligible observers found matching your filters.
-                    </div>
-                  )}
-              </div>
-            </div>
+                        <div>
+                          <p className="font-bold text-slate-900 leading-tight">
+                            {teacher.name}
+                          </p>
+                          <p className="text-[10px] text-slate-500 mt-0.5">
+                            {(teacher as any).schoolName ||
+                              schools.find(
+                                (s) => s.id === (teacher as any).schoolId,
+                              )?.name}{" "}
+                            • Class{" "}
+                            {(() => {
+                              const classesVal = Array.isArray(teacher.classes)
+                                ? teacher.classes.join(", ")
+                                : teacher.classes || "N/A";
+                              return classesVal.toLowerCase().startsWith("class ")
+                                ? classesVal.substring(6)
+                                : classesVal;
+                            })()}
+                          </p>
+                        </div>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="h-8 text-indigo-600 hover:text-indigo-700 hover:bg-indigo-50 font-bold text-xs"
+                          onClick={() => handleAssign(teacher)}
+                          disabled={!!assigning}
+                        >
+                          {assigning === teacher.id ? (
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                          ) : (
+                            "Assign"
+                          )}
+                        </Button>
+                      </div>
+                    ))}
+                    {eligibleAssignTeachers.length === 0 && (
+                      <div className="py-20 text-center text-slate-400 italic text-sm">
+                        No eligible observers found matching your filters.
+                      </div>
+                    )}
+                  </div>
+                </div>
+              );
+            })()}
           </div>
 
           <DialogFooter className="p-4 bg-slate-50 border-t items-center gap-2">
